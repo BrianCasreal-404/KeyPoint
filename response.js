@@ -115,7 +115,7 @@ function imageDialog(){
       target.replaceChildren();
       for(const page of Object.values(result.query?.pages||{}).sort((a,b)=>a.index-b.index)){
         const info=page.imageinfo?.[0];
-        if(!info?.thumburl?.startsWith('https://upload.wikimedia.org/')||!info.descriptionurl?.startsWith('https://commons.wikimedia.org/'))continue;
+        if(!['https://upload.wikimedia.org/','https://thumb.wikimedia.org/'].some(host=>info?.thumburl?.startsWith(host))||!info.descriptionurl?.startsWith('https://commons.wikimedia.org/'))continue;
         const link=el('a'),img=el('img');img.alt=page.title.slice(5);img.referrerPolicy='no-referrer';img.src=info.thumburl;
         link.href=info.descriptionurl;link.rel='noopener noreferrer';if(!native)link.target='_blank';
         link.append(img,el('small',img.alt));target.append(link);

@@ -4,37 +4,35 @@
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src https:; img-src 'self' data:; object-src 'none'; form-action 'none'; base-uri 'none'; frame-src 'none'">
 <title>KeyPoint</title>
-<link rel="icon" href="mark.svg"><link rel="stylesheet" href="style.css?v=21">
-<script defer src="core.js"></script><script defer src="ui.js?v=21"></script><script defer src="account.js?v=22"></script>
+<link rel="icon" href="mark.svg?v=30"><link rel="stylesheet" href="style.css?v=30">
+<script defer src="core.js"></script><script defer src="agent.js?v=30"></script><script defer src="ui.js?v=30"></script><script defer src="account.js?v=30"></script>
 </head><body>
 <button id="shade" aria-label="Close sidebar"></button>
 <aside>
-<div class="brand"><img src="mark.svg" alt="" width="34">KeyPoint</div>
-<button id="new" class="row primary"><i data-i="plus"></i>New chat<kbd>⌘ K</kbd></button>
+<div class="brand"><img src="mark.svg?v=30" alt="" width="34">KeyPoint</div>
+<button id="new" class="row"><i data-i="pen"></i>New chat<kbd>⌘ K</kbd></button>
 <button id="search" class="row"><i data-i="search"></i>Search chats</button>
 <button id="skills" class="row"><i data-i="grid"></i>Skills & plugins</button>
 <button id="connect" class="row"><i data-i="link"></i>Connections</button>
-<div class="caption">Recent chats</div>
+<div class="caption">Chats</div>
 <div id="recent"></div>
-<button id="profile" class="row"><i data-i="person"></i><span><b id="who">Guest</b><small id="status">Save or open a profile</small></span><i data-i="updown"></i></button>
+<button id="identity">Sign in</button><button id="profile" class="row"><i data-i="person"></i><span><b id="who">Guest</b><small id="status">Local profiles</small></span><i data-i="updown"></i></button>
 </aside>
 <main>
 <header><button id="toggle" title="Toggle sidebar" aria-label="Toggle sidebar"><i data-i="panel"></i></button>
 <button id="model"><span id="modelText">Choose model</span><i data-i="down"></i></button>
-<button id="key" class="outline"><i data-i="key"></i><span id="keyText">Add API key</span></button><button id="identity">Sign in</button></header>
+<button id="key" class="outline"><i data-i="key"></i><span id="keyText">Add API key</span></button></header>
 <div id="scroll"><div id="thread"></div></div>
 <section id="center">
 <div id="intro">
-<svg id="art" viewBox="0 0 370 125" aria-hidden="true"><defs><linearGradient id="sun" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#ff6936"/><stop offset="1" stop-color="#ffd4a0"/></linearGradient></defs>
-<circle cx="194" cy="53" r="42" fill="url(#sun)"/>
-<g id="waves"></g></svg>
-<h1>What’s on your mind?</h1>
+<img class="emblem" src="mark.svg?v=30" alt="">
+<h1 id="hero">How can I help?</h1>
 </div>
 <div id="composer">
 <div id="attached"></div>
 <textarea id="draft" rows="2" aria-label="Message" placeholder="Ask anything…" spellcheck="true"></textarea>
 <div class="bar"><button id="add" class="circle" title="Attach text, email or calendar" aria-label="Attach context"><i data-i="plus"></i></button>
-<button id="tools"><i data-i="sliders"></i>Skills</button>
+<button id="agent">Code agent</button><button id="tools"><i data-i="sliders"></i>Skills</button>
 <span id="counter"></span>
 <button id="send" aria-label="Send message" title="Send message"><i data-i="send"></i></button></div>
 </div>
@@ -44,6 +42,7 @@
 </main>
 <dialog id="modal"><div class="heading"><h2 id="title"></h2><button id="close" aria-label="Close"><i data-i="x"></i></button></div><div id="content"></div><div id="error" role="alert"></div></dialog>
 <div id="toast" role="status" hidden></div>
+<input type="file" id="sourceFiles" multiple hidden>
 <input type="file" id="importer" accept=".json,.keypoint" hidden>
 <input type="file" id="attachFile" accept=".txt,.md,.eml,.ics,.csv,.js,.py,.java,.json" hidden>
 </body></html>

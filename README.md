@@ -12,6 +12,12 @@ In Account → Security, Change passphrase keeps cloud data and requires the cur
 
 Firebase Authentication handles account emails and passwords. The profile is encrypted on your device before upload to Firestore in Hong Kong. Only the signed-in, verified owner can read or write their document. Account tokens stay in memory. Sign out clears the open workspace and leaves separately saved local profiles and Mac Keychain entries in place.
 
+## Remember me
+
+On a private Mac, check Remember me on this Mac at sign-in. KeyPoint stores a Firebase refresh token in Apple Keychain and verifies the account when you reopen the app online. Your password and backup passphrase are excluded. Choose Account → Forget this Mac to stop automatic sign-in while keeping this session open. Signing out also removes the Mac sign-in. You may need to sign in again after a password change or revoked session.
+
+On the website, Remember me on this device remembers your email locally and requests password saving in supported browser password managers. Accept the browser prompt to enable autofill. Forget saved sign-in removes the website’s saved email. Manage saved passwords in your browser. On both versions, use Account → Unlock & sync to open encrypted chats.
+
 ## Photos and formatted replies
 
 Assistant messages render Markdown headings, lists, tables, quotes, links and code. External image links require a click. Select Images to search Wikimedia Commons with just the search phrase and open a source page for license details. To generate an image, connect OpenAI, Gemini or OpenRouter and choose an available image model. Generation sends only the prompt and can incur extra charges. Use Save image before leaving. Saved history includes a small JPEG preview. Image bytes are excluded from subsequent model requests.

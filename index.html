@@ -4,8 +4,8 @@
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src https:; img-src 'self' data:; object-src 'none'; form-action 'none'; base-uri 'none'; frame-src 'none'">
 <title>KeyPoint</title>
-<link rel="icon" href="mark.svg"><link rel="stylesheet" href="style.css">
-<script defer src="core.js"></script><script defer src="ui.js"></script>
+<link rel="icon" href="mark.svg"><link rel="stylesheet" href="style.css?v=21">
+<script defer src="core.js"></script><script defer src="ui.js?v=21"></script><script defer src="account.js"></script>
 </head><body>
 <button id="shade" aria-label="Close sidebar"></button>
 <aside>
@@ -21,7 +21,7 @@
 <main>
 <header><button id="toggle" title="Toggle sidebar" aria-label="Toggle sidebar"><i data-i="panel"></i></button>
 <button id="model"><span id="modelText">Choose model</span><i data-i="down"></i></button>
-<button id="key" class="outline"><i data-i="key"></i><span id="keyText">Add API key</span></button></header>
+<button id="key" class="outline"><i data-i="key"></i><span id="keyText">Add API key</span></button><button id="identity">Sign in</button></header>
 <div id="scroll"><div id="thread"></div></div>
 <section id="center">
 <div id="intro">

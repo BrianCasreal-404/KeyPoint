@@ -4,6 +4,12 @@
 
 A static personal chat workspace for your own API keys. No shared AI subscription, analytics, proxy or database is bundled. Choose Add API key, select the issuer, paste a key and use Detect. Connect also looks up models when the ID is blank. Check the proposed ID before sending. Listing does not guarantee model access. Provider billing applies. If the service blocks browser requests, use the Mac app.
 
+## Email accounts
+
+Select Sign in → Create account. Verify the email link and sign in again. KeyPoint uses a dedicated Firebase project independent of Arco. Use Account → Save backup with a separate passphrase, then Account → Open backup on another device. This is a manual snapshot of chats, skills and provider keys. Load an existing backup before updating it. Export a local copy before replacing a workspace. Resetting an account password does not recover the backup passphrase.
+
+Firebase Authentication handles account emails and passwords. The profile is encrypted on your device before upload to Firestore in Hong Kong. Only the signed-in, verified owner can read or write their document. Account tokens stay in memory. Sign out clears the open workspace and leaves separately saved local profiles and Mac Keychain entries in place.
+
 ## Profiles
 
 Guest conversations clear when you leave. Open Guest, select Save this workspace and choose a unique passphrase. The encrypted local profile includes chats, attached text in sent messages, skills and AI provider keys. Use Lock profile before leaving a shared device. One local profile is stored at a time. Export an encrypted file before replacing it. There is no passphrase recovery. Anyone who can run code in the unlocked page or access the unlocked device may see your data. Use a trusted device and limited API credentials. Do not use sensitive data on shared hosting.

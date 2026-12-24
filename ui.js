@@ -42,6 +42,7 @@ const mobile=matchMedia('(max-width:800px)');
 function collapse(){document.body.classList.toggle('collapsed',mobile.matches)}
 mobile.onchange=collapse;collapse();$('shade').onclick=collapse;$('toggle').onclick=()=>document.body.classList.toggle('collapsed');
 function blank(){return {name:'Guest',p:'OpenAI',base:services.OpenAI[0],model:'',chats:[],plugins:[],keys:{}}}
+let member=null,remoteVersion=null;
 let state=blank(),current=null,active=null,context='',busy=null,pass='',version=0,saved=false,repo='',sha='',account='',catalog=new Map();
 const keyFor=()=>state.keys[state.base]||'';
 function fit(){const d=$('draft');d.style.height='auto';d.style.height=d.scrollHeight+3+'px'}
@@ -89,7 +90,7 @@ function message(t){
 function render(){
   $('who').textContent=pass?state.name:'Guest';
   $('status').textContent=pass?(saved?'Encrypted on this device':'Profile unlocked'):'Save or open a profile';
-  $('foot').textContent=pass?'Encrypted local profile · Cloud saves are manual':'Guest session · Chats clear when you leave';
+  $('foot').textContent=member?'Signed in · Save changes from Account before leaving':pass?'Encrypted local profile · Cloud saves are manual':'Guest session · Chats clear when you leave';
   $('modelText').textContent=state.model||'Choose model';
   $('keyText').textContent=keyFor()?state.p:'Add API key';
   $('draft').placeholder=keyFor()?'Message '+state.p+'…':'Ask anything…';
@@ -100,7 +101,7 @@ function render(){
   $('send').innerHTML=icon(busy?'stop':'send');
   $('send').title=busy?'Stop':'Send message';$('send').setAttribute('aria-label',$('send').title);
   $('draft').disabled=!!busy;
-  for(const id of ['profile','connect','add','skills','tools','key','model','search','new'])$(id).disabled=!!busy;
+  for(const id of ['identity','profile','connect','add','skills','tools','key','model','search','new'])$(id).disabled=!!busy;
   $('attached').replaceChildren();
   for(const [name,fn] of [[active?.name,()=>active=null],[context?'Attached text · '+context.length:'',()=>context='']]){
     if(name){const b=btn(name,()=>{fn();render()});b.insertAdjacentHTML('beforeend',icon('x'));b.disabled=!!busy;$('attached').append(b)}
@@ -236,6 +237,8 @@ function profileDialog(){
   show('Your profile',pass?'<h3>'+esc(state.name)+'</h3><p>Local changes save automatically with encryption. Save to GitHub separately to update another device.</p>':
     '<p>Save your chats, provider keys, model choices and installed skills together in an encrypted profile.</p>'+row('create','person','Save this workspace','Create a profile with a passphrase')+row('unlock','lock','Unlock on this device','Open the last local save'));
   $('content').insertAdjacentHTML('beforeend','<hr>'+row('sync','cloud','GitHub account',account?'Connected as '+account+' · '+repo:'Save or load a private encrypted copy')+row('import','file','Open encrypted file','Transfer a profile from another device')+(pass?row('export','file','Export encrypted file')+row('lock','lock','Lock profile'):''));
+  $('content').insertAdjacentHTML('afterbegin',row('emailAccount','mail',member?'KeyPoint account':'Sign in or create account',member?member.email:'Use email for encrypted backups')+'<hr>');
+  $('emailAccount').onclick=accountView;
   if(!pass){
     $('create').onclick=()=>{show('Save this workspace','<label for="name">Profile name</label><input id="name" maxlength="40" placeholder="Your name">'+passwordField()+'<label for="again">Repeat passphrase</label><input type="password" id="again" autocomplete="off"><p>This encrypts your chats, API keys and skills on this device. Choose a unique passphrase. It cannot be recovered.</p><div class="actions"><button class="primary" id="save">Create profile</button></div>');
       $('save').onclick=run(async()=>{

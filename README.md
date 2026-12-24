@@ -6,7 +6,7 @@ A static personal chat workspace for your own API keys. No shared AI subscriptio
 
 ## Email accounts
 
-Select Sign in → Create account. Verify the email link and sign in again. KeyPoint uses a dedicated Firebase project independent of Arco. Use Account → Save backup with a separate passphrase, then Account → Open backup on another device. This is a manual snapshot of chats, skills and provider keys. Load an existing backup before updating it. Export a local copy before replacing a workspace. Resetting an account password does not recover the backup passphrase.
+Select Sign in and use your existing Arco email and password. New users can create one account for both apps and verify by email. Password resets apply to both apps. Sessions are separate. KeyPoint backups use the private keypointVaults collection. Arco scores are stored separately. Use Account → Save backup with a separate passphrase, then Account → Open backup on another device. This is a manual snapshot of chats, skills and provider keys. Load an existing backup before updating it. Export a local copy before replacing a workspace. Resetting an account password does not recover the backup passphrase.
 
 Firebase Authentication handles account emails and passwords. The profile is encrypted on your device before upload to Firestore in Hong Kong. Only the signed-in, verified owner can read or write their document. Account tokens stay in memory. Sign out clears the open workspace and leaves separately saved local profiles and Mac Keychain entries in place.
 

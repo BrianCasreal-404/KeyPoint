@@ -1,7 +1,7 @@
 rules_version = '2';
 service cloud.firestore {
-  match /databases/{database}/documents {
-    match /vaults/{uid} {
+ match /databases/{database}/documents {
+    match /keypointVaults/{uid} {
       function owner() {
         return request.auth != null && request.auth.uid == uid
           && request.auth.token.email_verified == true;
@@ -12,5 +12,28 @@ service cloud.firestore {
         && request.resource.data.ciphertext is string
         && request.resource.data.ciphertext.size() <= 950000;
     }
+  match /scores/{id} {
+   function owns(data) {
+    return request.auth != null && request.auth.token.email_verified == true
+      && data.owner == request.auth.uid;
+   }
+   function valid(data) {
+    return id.matches('[A-Za-z0-9]{20}')
+      && data.keys().hasOnly(['title','instrument','notes','melody','owner','shared','updated'])
+      && data.title is string && data.title.size() > 0 && data.title.size() <= 100
+      && data.instrument in ['violin','guitar','piano']
+      && data.notes is int && data.notes > 0 && data.notes <= 1500
+      && data.melody is string && data.melody.size() <= 150000
+      && data.shared is bool && data.updated == request.time;
+   }
+   allow get: if resource.data.shared == true || owns(resource.data);
+   allow list: if request.query.limit <= 24 && (resource.data.shared == true || owns(resource.data));
+   allow create: if owns(request.resource.data) && valid(request.resource.data)
+     && request.resource.data.shared == false;
+   allow update: if owns(resource.data) && owns(request.resource.data) && valid(request.resource.data)
+     && (!request.resource.data.shared ||
+       request.resource.data.diff(resource.data).affectedKeys().hasOnly(['shared','updated']));
+   allow delete: if owns(resource.data);
   }
+ }
 }

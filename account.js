@@ -1,6 +1,6 @@
 'use strict';
 // Firebase web project identifier. Access is enforced by Auth and Firestore rules.
-const firebaseWebKey='AIzaSyCgQ4aZHKxqwNo3nWAh9WtRXpmKjTOUzmU';
+const firebaseWebKey='AIzaSyAjp1DW9DXH1ynpnN5czjHObpfXspMnhb0';
 
 async function apiJSON(url,method,body,token){
   const headers={};
@@ -18,7 +18,7 @@ async function apiJSON(url,method,body,token){
   let json;try{json=JSON.parse(text)}catch{bad('Unexpected account response.')}
   if(status>=400){
     const key=json.error?.message?.split(' ')[0];
-    const hints={EMAIL_EXISTS:'An account already exists. Try signing in.',INVALID_EMAIL:'Check the email address.',INVALID_LOGIN_CREDENTIALS:'Check your email address and password.',TOO_MANY_ATTEMPTS_TRY_LATER:'Too many attempts. Please try later.',EMAIL_NOT_FOUND:'Check your email address and password.',INVALID_PASSWORD:'Check your email address and password.',WEAK_PASSWORD:'Choose a stronger password.'};
+    const hints={EMAIL_EXISTS:'This email already has an Arco or KeyPoint account. Sign in instead.',INVALID_EMAIL:'Check the email address.',INVALID_LOGIN_CREDENTIALS:'Check your email address and password.',TOO_MANY_ATTEMPTS_TRY_LATER:'Too many attempts. Please try later.',EMAIL_NOT_FOUND:'Check your email address and password.',INVALID_PASSWORD:'Check your email address and password.',WEAK_PASSWORD:'Choose a stronger password.'};
     bad(hints[key]||([409,412].includes(status)||json.error?.status==='FAILED_PRECONDITION'?'A backup already exists or has changed. Open it before saving.':status===401?'Your session expired. Sign in again.':'Account request failed ('+status+'). Try again later.'));
   }
   return json;
@@ -31,7 +31,7 @@ function updateIdentity(){
 function authForm(mode='login',email='',notice=''){
   const create=mode==='create',reset=mode==='reset';
   const label=create?'Create account':reset?'Reset password':'Sign in';
-  show(label,'<form id="authForm"><p>' + esc(notice|| (reset?'Enter your email to request a password reset link.':create?'Use your own email for KeyPoint. We’ll send a verification link.':'Use your KeyPoint email and password.'))+'</p><label for="loginEmail">Email</label><input required id="loginEmail" type="email" autocomplete="username" placeholder="you@example.com" value="'+esc(email)+'">'+(reset?'':'<label for="loginPassword">Password</label><input required id="loginPassword" type="password" autocomplete="'+(create?'new-password':'current-password')+'" minlength="'+(create?10:1)+'" placeholder="'+(create?'At least 10 characters':'Enter your password')+'">')+'<button class="primary" id="doLogin">'+(reset?'Send reset link':label)+'</button></form><div class="authlinks"><button id="switchMode">'+(create||reset?'Back to sign in':'Create account')+'</button>'+(!create&&!reset?'<button id="resetMode">Forgot password?</button>':'')+'</div>');
+  show(label,'<form id="authForm"><p>' + esc(notice|| (reset?'Resetting your password changes it for both Arco and KeyPoint. Enter your email to request a reset link.':create?'Already use Arco? Sign in instead. New accounts work in both KeyPoint and Arco.':'Use your Arco email and password. One account works in both apps.'))+'</p><label for="loginEmail">Email</label><input required id="loginEmail" type="email" autocomplete="username" placeholder="you@example.com" value="'+esc(email)+'">'+(reset?'':'<label for="loginPassword">Password</label><input required id="loginPassword" type="password" autocomplete="'+(create?'new-password':'current-password')+'" minlength="'+(create?10:1)+'" placeholder="'+(create?'At least 10 characters':'Enter your password')+'">')+'<button class="primary" id="doLogin">'+(reset?'Send reset link':label)+'</button></form><div class="authlinks"><button id="switchMode">'+(create||reset?'Back to sign in':'Create account')+'</button>'+(!create&&!reset?'<button id="resetMode">Forgot password?</button>':'')+'</div>');
   const field=$('loginEmail'),form=$('authForm');
   $('switchMode').onclick=()=>authForm(create||reset?'login':'create',field.value);
   if($('resetMode'))$('resetMode').onclick=()=>authForm('reset',field.value);
@@ -75,13 +75,13 @@ async function cloud(user,method,body,query=''){
     user.token=r.id_token;user.refresh=r.refresh_token;user.until=Date.now()+3300000;
   }
   if(user!==member)bad('Sign in again.');
-  return apiJSON('https://firestore.googleapis.com/v1/projects/keypoint-52990/databases/(default)/documents/vaults/'+encodeURIComponent(user.uid)+query,method,body,user.token);
+  return apiJSON('https://firestore.googleapis.com/v1/projects/arco-music-studio-7ee4f/databases/(default)/documents/keypointVaults/'+encodeURIComponent(user.uid)+query,method,body,user.token);
 }
 function accountView(){
   if(busy)return;
   if(!member)return authForm();
   const user=member;
-  show('KeyPoint account','<p>'+esc(user.email)+' · Verified</p><h3>Encrypted backup</h3><p>Save your chats, skills and API keys to your account. Use a separate profile passphrase to protect them. Password resets cannot recover this passphrase.</p>'+(!pass?passwordField():'<p>Saving uses the unlocked profile’s passphrase. Opening another backup requires its own passphrase.</p><label for="password">Backup passphrase for opening</label><input id="password" type="password" autocomplete="off" placeholder="Leave blank to use current passphrase">')+'<div class="actions"><button class="outline" id="downloadVault">Open backup</button><button class="primary" id="uploadVault">Save backup</button></div><hr><div class="authlinks"><button id="localProfile">Local profile</button><button id="logout">Sign out</button></div>');
+  show('KeyPoint & Arco account','<p>'+esc(user.email)+' · Verified</p><h3>Encrypted backup</h3><p>Save your chats, skills and API keys to your account. Use a separate profile passphrase to protect them. Password resets cannot recover this passphrase.</p>'+(!pass?passwordField():'<p>Saving uses the unlocked profile’s passphrase. Opening another backup requires its own passphrase.</p><label for="password">Backup passphrase for opening</label><input id="password" type="password" autocomplete="off" placeholder="Leave blank to use current passphrase">')+'<div class="actions"><button class="outline" id="downloadVault">Open backup</button><button class="primary" id="uploadVault">Save backup</button></div><hr><div class="authlinks"><button id="localProfile">Local profile</button><button id="logout">Sign out</button></div>');
   $('localProfile').onclick=profileDialog;
   $('logout').onclick=run(async()=>{
     if(!pass&&(state.chats.length||state.plugins.length||Object.keys(state.keys).length||$('draft').value)&&!confirm('Sign out and clear this unsaved session?'))return;

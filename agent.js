@@ -7,6 +7,7 @@ function guardText(text){
   return text;
 }
 function agentReset(){
+  if(native)callMac({op:'releaseFiles'}).catch(()=>{});
   project.clear();proposals=[];agentEnabled=false;stepLabel='';
   if($('sourceFiles'))$('sourceFiles').value='';
 }
@@ -34,7 +35,8 @@ async function acceptFiles(items){
 function agentDialog(){
   if(busy)return;
   if(proposals.length)return reviewChanges();
-  show('Code agent','<p>Pick up to 40 source files. The agent can search and read the selected files, then propose edits. You review each change before anything is written.</p><button class="outline" id="chooseCode">Choose files</button><div id="files"></div><p id="shareInfo"></p><div class="actions"><button id="detach">Disconnect</button><button class="primary" id="enable">Use agent</button></div>');
+  show('Code agent','<p>Pick up to 40 source files. The agent can search and read the selected files, then propose edits. You review each change before anything is written.</p><div class="inline"><button class="primary" id="chooseFolder">Open folder</button><button class="outline" id="chooseCode">Choose files</button></div><div id="files"></div><p id="shareInfo"></p><div class="actions"><button id="detach">Disconnect</button><button class="primary" id="enable">Use agent</button></div>');
+  $('chooseFolder').onclick=run(openFolder);
   $('chooseCode').onclick=run(async()=>{
     if(!native&&window.showOpenFilePicker){
       try{const files=await window.showOpenFilePicker({multiple:true});if($('chooseCode'))await acceptFiles(files)}catch(e){if(e.name!=='AbortError')throw e}
@@ -131,15 +133,92 @@ function reviewChanges(){
         }
         if(native)await callMac({op:'edit',name:plan.name,before:plan.before,after:plan.after});
         else if(file.handle){
-          if(await (await file.handle.getFile()).text()!==plan.before)bad('File changed on disk. Reopen it before editing.');
+          if(new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(await (await file.handle.getFile()).arrayBuffer())!==plan.before)bad('File changed on disk. Reopen it before editing.');
           const writer=await file.handle.createWritable();
           try{await writer.write(plan.after);await writer.close()}catch(e){await writer.abort().catch(()=>{});throw e}
         }else{
-          const a=el('a');a.href=URL.createObjectURL(new Blob([plan.after],{type:'text/plain'}));a.download=plan.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000);done();return;
+          const a=el('a');a.href=URL.createObjectURL(new Blob([plan.after],{type:'text/plain'}));a.download=plan.name.split('/').pop();a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000);done();return;
         }
         file.text=plan.after;done();toast('Updated '+plan.name);
       }finally{apply.disabled=false}
     }),'primary');
     actions.append(btn('Discard',done),apply);wrap.append(el('h3',plan.name),pair,actions);$('diffs').append(wrap);
   }
+}
+
+const skipDir=name=>/^\.|^(node_modules|dist|venv|vendor|target|build|__pycache__)$/i.test(name);
+function safePath(path){
+  const parts=path.split('/');
+  return eligible(parts.pop())&&parts.every(n=>n&&!skipDir(n)&&!/[\\\x00-\x1f]|secrets?|credentials|private[_-]?key/i.test(n));
+}
+async function openFolder(){
+  const source=$('chooseFolder'),files=new Map();
+  if(native){
+    const paths=await callMac({op:'folder'});
+    if(!paths.length)return;
+    for(const name of paths)if(safePath(name))files.set(name,null);
+  }else if(window.showDirectoryPicker){
+    try{
+      const root=await window.showDirectoryPicker();
+      let count=0;
+      async function walk(dir,path){
+        for await(const [name,item] of dir.entries()){
+          if(++count>15000||files.size>=3000)bad('Choose a smaller project folder.');
+          if(item.kind==='directory'){if(!skipDir(name))await walk(item,path+name+'/')}
+          else if(safePath(path+name))files.set(path+name,item);
+        }
+      }
+      await walk(root,'');
+    }catch(e){if(e.name==='AbortError')return;throw e}
+  }else{
+    const input=$('folderInput');
+    input.value='';input.onchange=run(()=>{
+      for(const item of input.files){
+        const name=item.webkitRelativePath.split('/').slice(1).join('/');
+        if(safePath(name)&&item.size<=120000)files.set(name,item);
+      }
+      input.value='';
+      if(source.isConnected)folderReview(files);
+    });
+    input.click();return;
+  }
+  if(source.isConnected)folderReview(files);
+}
+function folderReview(files){
+  if(!files.size)bad('No supported source files found. Try a folder with code, Markdown or plain text.');
+  if(files.size>3000)bad('Choose a smaller folder.');
+  show('Project files','<p>Choose up to 40 text or source files, 120 KB each. Only checked files enter the agent workspace. Review them before sending.</p><input type="search" id="pathSearch" placeholder="Filter by filename or folder"><div class="actions"><button id="allPaths">Select visible</button><button id="noPaths">Clear</button></div><div id="files"></div><div class="actions"><button id="folderBack">Back</button><button id="loadPaths" class="primary"></button></div>');
+  const rows=[],load=$('loadPaths');
+  function update(){
+    const n=rows.filter(x=>x.box.checked).length;
+    load.textContent='Review '+n+' files';load.disabled=!n||n>40;
+    $('error').textContent=n>40?'Select at most 40 files.':'';
+  }
+  for(const name of [...files.keys()].sort()){
+    const label=el('label',null,'fileChoice'),box=el('input');box.type='checkbox';box.onchange=update;
+    label.append(box,document.createTextNode(name));$('files').append(label);rows.push({name,box,label});
+  }
+  $('pathSearch').oninput=e=>{for(const r of rows)r.label.hidden=!r.name.toLowerCase().includes(e.target.value.toLowerCase())};
+  $('allPaths').onclick=()=>{for(const r of rows)if(!r.label.hidden)r.box.checked=true;update()};
+  $('noPaths').onclick=()=>{for(const r of rows)r.box.checked=false;update()};
+  $('folderBack').onclick=agentDialog;update();
+  load.onclick=run(async()=>{
+    const chosen=rows.filter(r=>r.box.checked),map=new Map();
+    if(!chosen.length||chosen.length>40)return;
+    load.disabled=true;
+    try{
+      for(const {name} of chosen){
+        if(!load.isConnected)return;
+        const item=files.get(name);
+        try{
+          guardText(name);
+          const file=item?.getFile?await item.getFile():item;
+          if(file?.size>120000)bad('File exceeds 120 KB.');
+          const text=native?await callMac({op:'source',name}):new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(await file.arrayBuffer());
+          map.set(name,{text:guardText(text),handle:item?.getFile?item:null});
+        }catch(e){bad(name+' — '+(e.message||String(e)))}
+      }
+      if(load.isConnected){project=map;agentEnabled=false;agentDialog();render()}
+    }finally{load.disabled=false}
+  });
 }

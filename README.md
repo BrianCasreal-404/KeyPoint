@@ -12,9 +12,13 @@ In Account → Security, Change passphrase keeps cloud data and requires the cur
 
 Firebase Authentication handles account emails and passwords. The profile is encrypted on your device before upload to Firestore in Hong Kong. Only the signed-in, verified owner can read or write their document. Account tokens stay in memory. Sign out clears the open workspace and leaves separately saved local profiles and Mac Keychain entries in place.
 
+## Photos and formatted replies
+
+Assistant messages render Markdown headings, lists, tables, quotes, links and code. External image links require a click. Select Images to search Wikimedia Commons with just the search phrase and open a source page for license details. To generate an image, connect OpenAI, Gemini or OpenRouter and choose an available image model. Generation sends only the prompt and can incur extra charges. Use Save image before leaving. Saved history includes a small JPEG preview. Image bytes are excluded from subsequent model requests.
+
 ## Code agent
 
-Select Code agent, choose source files or start without files, and describe your task. Each request can make up to six provider calls. The model can request literal searches and line ranges, and propose exact replacements or new files. Check source files for secrets before using them. Filenames, requested code and tool results go to the selected provider. Agent answers, filenames in the activity log, and any excerpts the model quotes can enter your history. Pending proposals and file access are session-only. Switching chats disconnects files.
+Select Code agent → Open folder to browse a project on Desktop or elsewhere. Filter the list and review up to 40 files of 120 KB each. You can also choose individual files or start without files. Reopen the folder to refresh the snapshot. Changing chats disconnects it. Each request can make up to six provider calls. The model can request literal searches and line ranges, and propose exact replacements or new files. Check source files for secrets before using them. Filenames, requested code and tool results go to the selected provider. Agent answers, filenames in the activity log, and any excerpts the model quotes can enter your history. Pending proposals and file access are session-only. Switching chats disconnects files.
 
 Review the original and proposed file before applying. The Mac version and browsers supporting file handles can update selected files after a stale-content check. Other browsers download edited copies. Save new files individually and select them again for later edits. The agent does not run commands, install dependencies or execute tests. Keep a version-controlled copy.
 

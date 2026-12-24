@@ -49,7 +49,7 @@ async function request(url,{method='GET',headers={},data,signal,allow404=false,p
   }
   if(status===404&&allow404)return null;
   if(status<200||status>=300)bad(httpError(status));
-  if(text.length>8000000)bad('Response too large.');
+  if(text.length>20000000)bad('Response too large.');
   if(plain)return text;
   try{return JSON.parse(text)}catch{bad('Expected JSON from this service.')}
 }

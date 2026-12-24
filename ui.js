@@ -1,6 +1,7 @@
 'use strict';
 const $=id=>document.getElementById(id);
 const paths={
+  image:'M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2M3 17l5-5 4 4 4-5 5 6M10 8a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0',
   plus:'M12 5v14M5 12h14',search:'M17 17l4 4M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0',
   grid:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',link:'M9 15l6-6M11 6l2-2a5 5 0 0 1 7 7l-3 3M13 18l-2 2a5 5 0 0 1-7-7l3-3',
   person:'M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0M4 21a8 7 0 0 1 16 0',panel:'M5 4h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V6q0-2 2-2M9 4v16',
@@ -71,11 +72,8 @@ function message(t){
     const meta=el('div',null,'meta');meta.innerHTML='<img alt="" src="mark.svg">';
     meta.append(el('span',t.model),el('small',t.tokens?t.tokens+' tokens':''),copyButton(t.content));a.append(meta);
   }
-  const blocks=t.content.split('\x60\x60\x60');
-  blocks.forEach((s,i)=>{
-    if(i%2){const code=s.includes('\n')?s.substring(s.indexOf('\n')+1):s;const pre=el('pre');pre.append(copyButton(code),el('code',code));a.append(pre)}
-    else{const text=el('div',null,'msg');s.split('**').forEach((x,j)=>text.append(el(j%2?'strong':'span',x)));a.append(text)}
-  });
+  if(t.role==='assistant'){a.append(markdown(t.content));showPicture(a,t)}
+  else a.append(el('div',t.content,'msg'));
   if(t.trace?.length){const d=el('details');d.append(el('summary','Agent activity'),el('pre',t.trace.join('\n')));a.append(d)}
   if(t.extra){let d=el('details');d.append(el('summary','Included context'),el('pre',t.extra));a.append(d)}
   return a;
@@ -88,13 +86,13 @@ function render(){
   $('keyText').textContent=keyFor()?state.p:'Add API key';
   $('draft').placeholder=keyFor()?'Message '+state.p+'…':'Ask anything…';
   $('thread').replaceChildren(...(current?.turns||[]).map(message));
-  document.body.classList.toggle('empty',!current);
+  document.body.classList.toggle('empty',!current&&!busy);
   listChats($('recent'));
   if(busy)$('thread').append(el('p','Waiting for '+state.p+'…'));
   $('send').innerHTML=icon(busy?'stop':'send');
   $('send').title=busy?'Stop':'Send message';$('send').setAttribute('aria-label',$('send').title);
   $('draft').disabled=!!busy;
-  for(const id of ['identity','profile','connect','add','skills','tools','key','model','search','new'])$(id).disabled=!!busy;
+  for(const id of ['images','identity','profile','connect','add','skills','tools','key','model','search','new'])$(id).disabled=!!busy;
   $('attached').replaceChildren();
   for(const [name,fn] of [[active?.name,()=>active=null],[context?'Attached text · '+context.length:'',()=>context='']]){
     if(name){const b=btn(name,()=>{fn();render()});b.insertAdjacentHTML('beforeend',icon('x'));b.disabled=!!busy;$('attached').append(b)}
@@ -181,13 +179,17 @@ async function send(){
   if(first){current={p:state.p,model:state.model,base:state.base,turns:[]};state.chats.unshift(current)}
   current.turns.push(msg);busy=new AbortController();$('draft').value='';fit();render();
   try{
-    let out;
+    let out,image;
     if(agentEnabled)out=await runAgent(turns,k,busy.signal);
     else{
     const response=await request(state.base+path,{method:'POST',headers:auth(state.p,k),data,signal:busy.signal});
-    out=parseReply(state.p,response);}
+    image=imageBytes(response);
+    if(image){try{out=parseReply(state.p,response)}catch{out={text:'Generated image'}}}
+    else out=parseReply(state.p,response);}
     busy.signal.throwIfAborted();
-    current.turns.push({role:'assistant',content:out.text.split(k).join('[key removed]'),model:state.model,tokens:out.tokens,trace:out.trace});
+    const reply={role:'assistant',content:out.text.split(k).join('[key removed]'),model:state.model,tokens:out.tokens,trace:out.trace};
+    if(image)await attachPicture(reply,image);
+    busy.signal.throwIfAborted();current.turns.push(reply);
     context='';active=null;persist();
   }catch(e){current.turns.pop();if(first){state.chats.shift();current=null}$('draft').value=text;fit();problem(e)}
   finally{stepLabel='';busy=null;render();$('draft').focus()}
@@ -396,6 +398,7 @@ function googleDialog(service){
     setTimeout(()=>window.removeEventListener('message',receive),300000);
   });
 }
+$('images').onclick=imageDialog;
 $('agent').onclick=agentDialog;
 $('sourceFiles').onchange=run(()=>acceptFiles([...$('sourceFiles').files]));
 function startUI(){render();

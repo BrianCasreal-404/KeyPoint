@@ -2,14 +2,14 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src https:; img-src 'self' data:; object-src 'none'; form-action 'none'; base-uri 'none'; frame-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src https:; img-src 'self' data: https://upload.wikimedia.org; object-src 'none'; form-action 'none'; base-uri 'none'; frame-src 'none'">
 <title>KeyPoint</title>
-<link rel="icon" href="mark.svg?v=31"><link rel="stylesheet" href="style.css?v=31">
-<script defer src="core.js"></script><script defer src="agent.js?v=31"></script><script defer src="ui.js?v=31"></script><script defer src="account.js?v=31"></script>
+<link rel="icon" href="mark.svg?v=32"><link rel="stylesheet" href="style.css?v=32">
+<script defer src="core.js?v=32"></script><script defer src="agent.js?v=32"></script><script defer src="response.js?v=32"></script><script defer src="ui.js?v=32"></script><script defer src="account.js?v=32"></script>
 </head><body>
 <button id="shade" aria-label="Close sidebar"></button>
 <aside>
-<div class="brand"><img src="mark.svg?v=31" alt="" width="34">KeyPoint</div>
+<div class="brand"><img src="mark.svg?v=32" alt="" width="34">KeyPoint</div>
 <button id="new" class="row"><i data-i="pen"></i>New chat<kbd>⌘ K</kbd></button>
 <button id="search" class="row"><i data-i="search"></i>Search chats</button>
 <button id="skills" class="row"><i data-i="grid"></i>Skills & plugins</button>
@@ -25,14 +25,14 @@
 <div id="scroll"><div id="thread"></div></div>
 <section id="center">
 <div id="intro">
-<img class="emblem" src="mark.svg?v=31" alt="">
+<img class="emblem" src="mark.svg?v=32" alt="">
 <h1 id="hero">How can I help?</h1>
 </div>
 <div id="composer">
 <div id="attached"></div>
 <textarea id="draft" rows="2" aria-label="Message" placeholder="Ask anything…" spellcheck="true"></textarea>
 <div class="bar"><button id="add" class="circle" title="Attach text, email or calendar" aria-label="Attach context"><i data-i="plus"></i></button>
-<button id="agent">Code agent</button><button id="tools"><i data-i="sliders"></i>Skills</button>
+<button id="images" title="Find photos or generate an image" aria-label="Images"><i data-i="image"></i><span>Images</span></button><button id="agent">Code agent</button><button id="tools"><i data-i="sliders"></i>Skills</button>
 <span id="counter"></span>
 <button id="send" aria-label="Send message" title="Send message"><i data-i="send"></i></button></div>
 </div>
@@ -42,6 +42,7 @@
 </main>
 <dialog id="modal"><div class="heading"><h2 id="title"></h2><button id="close" aria-label="Close"><i data-i="x"></i></button></div><div id="content"></div><div id="error" role="alert"></div></dialog>
 <div id="toast" role="status" hidden></div>
+<input type="file" id="folderInput" webkitdirectory multiple hidden>
 <input type="file" id="sourceFiles" multiple hidden>
 <input type="file" id="importer" accept=".json,.keypoint" hidden>
 <input type="file" id="attachFile" accept=".txt,.md,.eml,.ics,.csv,.js,.py,.java,.json" hidden>

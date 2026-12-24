@@ -87,11 +87,11 @@ function setSyncStatus(user,status){
   if(user!==member)return;
   user.status=status;$('foot').textContent=status;$('status').textContent=status;
 }
-async function saveCloud(user,pw,button,snapshot=state){
+async function saveCloud(user,pw,button,snapshot=state,revision=remoteVersion){
   const ciphertext=await seal(snapshot,pw);
   if(ciphertext.length>950000)bad('Encrypted history is full. Export a copy, then remove older chats.');
   if(user!==member||button&&!button.isConnected)return false;
-  const query=remoteVersion?'?currentDocument.updateTime='+encodeURIComponent(remoteVersion):'?currentDocument.exists=false';
+  const query=revision?'?currentDocument.updateTime='+encodeURIComponent(revision):'?currentDocument.exists=false';
   const doc=await cloud(user,'PATCH',{fields:{ciphertext:{stringValue:ciphertext}}},query);
   if(member===user)remoteVersion=doc.updateTime;
   return true;
@@ -114,6 +114,74 @@ function queueSync(){
   });
   return u.pending;
 }
+async function exportVault(payload){
+  if(native)return callMac({op:'export',payload});
+  const link=el('a');link.href=URL.createObjectURL(new Blob([payload]));link.download='KeyPoint.keypoint';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),20000);
+}
+async function replaceVault(u,doc,forgot,credential,next,button){
+  await u.pending;
+  if(member!==u||!button.isConnected)return false;
+  if(u.dirty)bad('Resolve unsaved changes before changing your passphrase.');
+  const revision=u.sync?remoteVersion:doc?.updateTime;
+  if(!revision)bad('Reopen Account to check your cloud backup.');
+  let snapshot;
+  if(forgot){
+    const auth=await identity('signInWithPassword',{email:u.email,password:credential,returnSecureToken:true});
+    if(!auth.idToken||auth.localId!==u.uid)bad('Account verification failed.');
+    snapshot=u.sync?state:blank();
+  }else{
+    if(credential===next)bad('Choose a different passphrase.');
+    if(u.sync){
+      if(credential!==u.sync)bad('Incorrect current passphrase.');
+      snapshot=state;
+    }else snapshot=checkProfile(await unseal(doc.fields.ciphertext.stringValue,credential));
+  }
+  if(!await saveCloud(u,next,button,snapshot,revision))return false;
+  if(u.sync)u.sync=next;
+  return true;
+}
+function securityButtons(target,u,doc){
+  const group=el('div',null,'authlinks');
+  group.append(btn('Change passphrase',()=>securityView(u,doc,false)),btn('Forgot passphrase?',()=>securityView(u,doc,true)));
+  target.append(el('h3','Security'),group);
+}
+function securityView(u,doc,forgot){
+  const fresh=forgot&&!u.sync;
+  const title=forgot?'Forgot passphrase?':'Change passphrase';
+  const action=fresh?'Replace cloud backup':forgot?'Reset passphrase':'Change passphrase';
+  show(title,(fresh?'<p class="vaultWarning"><strong>Start with an empty cloud workspace?</strong> This replaces all KeyPoint chats, API keys, skills and settings in the cloud. Download a copy first. It can only be opened with the old passphrase. If another device is unlocked, reset there to keep your history.</p><button id="archiveVault" class="outline">Download encrypted backup</button>':'<p>Your cloud chats, keys and skills will be kept. Use the new passphrase on your other devices. Existing exported copies still need their old passphrase.</p>')+
+    (forgot?'<p>Verify '+esc(u.email)+' with your account password. Your Arco password and scores will stay the same.</p><label for="proof">Arco account password</label>':'<label for="proof">Current passphrase</label>')+
+    '<input type="password" id="proof" autocomplete="'+(forgot?'current-password':'off')+'">'+passphraseWarning()+
+    '<label for="nextPass">New passphrase</label><input type="password" id="nextPass" autocomplete="new-password" placeholder="At least 12 characters"><label for="repeatPass">Repeat new passphrase</label><input type="password" id="repeatPass" autocomplete="new-password">'+
+    (fresh?'<label class="vaultConsent"><input type="checkbox" id="replaceConsent">I understand my old cloud history will be replaced.</label>':'')+
+    '<div class="actions"><button id="cancelChange">Cancel</button><button class="primary" id="applyChange">'+action+'</button></div>');
+  if(fresh)$('archiveVault').onclick=run(()=>exportVault(doc.fields.ciphertext.stringValue));
+  $('cancelChange').onclick=accountView;
+  $('proof').focus();
+  const b=$('applyChange');
+  b.onclick=run(async()=>{
+    const proof=$('proof').value,next=$('nextPass').value;
+    if(!proof)bad('Enter your '+(forgot?'account password.':'current passphrase.'));
+    if(next.length<12||next!==$('repeatPass').value)bad('Use a matching passphrase of at least 12 characters.');
+    if(forgot&&next===proof)bad('Choose a passphrase different from your account password.');
+    if(fresh&&!$('replaceConsent').checked)bad('Confirm that you understand the cloud backup will be replaced.');
+    if(fresh&&!confirm('Replace the KeyPoint cloud backup for '+u.email+' with an empty workspace? This cannot be undone.'))return;
+    const controls=[$('close'),...$('content').querySelectorAll('input,button')];
+    const cancel=$('modal').oncancel;
+    $('modal').oncancel=e=>e.preventDefault();
+    controls.forEach(x=>x.disabled=true);b.textContent='Saving…';$('error').textContent='';
+    u.replacing=true;
+    try{
+      if(await replaceVault(u,doc,forgot,proof,next,b)){
+        accountView();
+        $('setup').before(el('p',u.sync?'Passphrase updated.':'Saved. Unlock with your new passphrase to sync.','vaultWarning'));
+      }
+    }finally{
+      u.replacing=false;$('modal').oncancel=cancel;controls.forEach(x=>x.disabled=false);b.textContent=action;
+      if(b.isConnected)$('proof').value='';
+    }
+  });
+}
 function accountView(){
   if(busy)return;
   if(!member)return authForm();
@@ -130,10 +198,9 @@ function accountView(){
     target.innerHTML='<h3>Encrypted sync</h3><p>'+esc(syncLabel())+'</p><p>Chats, model settings, skills and API keys save automatically. Reopen on another device to load the latest version.</p><div id="syncActions"></div>';
     const actions=$('syncActions');
     actions.append(btn('Export encrypted copy',run(async()=>{
-      const payload=await seal(state,u.sync);
-      if(native)await callMac({op:'export',payload});
-      else{const link=el('a');link.href=URL.createObjectURL(new Blob([payload]));link.download='KeyPoint.keypoint';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),20000)}
+      await exportVault(await seal(state,u.sync));
     }),'outline'));
+    securityButtons(target,u,null);
     if(u.dirty){
       actions.append(el('p',u.failure),btn('Retry save',run(async()=>{await queueSync();if(target.isConnected)accountView()}),'primary'));
     }
@@ -142,7 +209,8 @@ function accountView(){
   target.textContent='Checking encrypted history…';
   cloud(u,'GET').then(doc=>{
     if(!target.isConnected||u!==member)return;
-    target.innerHTML='<h3>'+(doc?'Unlock your history':'Turn on cloud sync')+'</h3><p>'+(doc?'Use your existing backup passphrase.':'Choose a separate passphrase and keep it safe. Password resets cannot recover it.')+' Chats, API keys and skills will save automatically to your encrypted account after unlocking.</p>'+passwordField()+(doc?'':'<label for="again">Repeat passphrase</label><input type="password" id="again" autocomplete="off">')+'<div class="actions"><button class="primary" id="startSync">'+(doc?'Unlock & sync':'Start syncing')+'</button></div>';
+    target.innerHTML='<h3>'+(doc?'Unlock your history':'Turn on cloud sync')+'</h3><p>'+(doc?'Use your existing backup passphrase.':'Choose a separate passphrase.')+' Chats, API keys and skills will save automatically to your encrypted account after unlocking.</p>'+(doc?'':passphraseWarning())+passwordField()+(doc?'':'<label for="again">Repeat passphrase</label><input type="password" id="again" autocomplete="off">')+'<div class="actions"><button class="primary" id="startSync">'+(doc?'Unlock & sync':'Start syncing')+'</button></div>';
+    if(doc)securityButtons(target,u,doc);
     const b=$('startSync');
     $('password').focus();
     $(doc?'password':'again').onkeydown=e=>{if(e.key==='Enter')b.click()};
@@ -169,6 +237,6 @@ $('identity').onclick=accountView;
 updateIdentity();
 if(typeof window!=='undefined'){
   startUI();
-  window.addEventListener('online',()=>{if(member?.dirty&&!busy)queueSync()});
-  window.addEventListener('beforeunload',e=>{if(member?.dirty||member?.status==='Saving…'){e.preventDefault();e.returnValue=''}});
+  window.addEventListener('online',()=>{if(member?.dirty&&!member.replacing&&!busy)queueSync()});
+  window.addEventListener('beforeunload',e=>{if(member?.replacing||member?.dirty||member?.status==='Saving…'){e.preventDefault();e.returnValue=''}});
 }

@@ -182,3 +182,7 @@ dialog.wide{width:min(1080px,96vw)}
 @media(max-width:390px){#starters i,#tools i{display:none}#agent{font-size:12px}#send{width:32px;height:32px}}
 @media(max-height:560px){.emblem{display:none}#hero{margin:0 0 12px}}
 @media(prefers-reduced-transparency:reduce){dialog,#composer{background:var(--card);backdrop-filter:none}}
+#content .vaultWarning{border-left:3px solid var(--orange);background:rgba(221,130,46,.10);padding:12px 14px;border-radius:8px;line-height:1.5;color:inherit;font-size:14px}
+.vaultWarning strong{display:block;margin-bottom:4px}
+.vaultConsent{display:flex;align-items:flex-start;gap:9px;line-height:1.45}
+.vaultConsent input{flex-shrink:0;margin:3px 0}

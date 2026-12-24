@@ -234,6 +234,7 @@ async function loadProfile(payload,password,remote){
   state=next;pass=password;sha=remote?.sha||'';repo=remote?.repo||'';account=remote?.login||'';
   closeModal();pick(state.chats[0]||null);await persist();
 }
+function passphraseWarning(){return '<p class="vaultWarning"><strong>Save your passphrase in a password manager.</strong> KeyPoint cannot recover it. If you lose it and all devices are locked, you will lose access to your encrypted chats and API keys. Resetting your Arco password will not unlock them.</p>'}
 function passwordField(){return '<label for="password">Profile passphrase</label><input type="password" id="password" autocomplete="off" placeholder="At least 12 characters">'}
 function profileDialog(){
   if(member?.sync)return accountView();
@@ -243,7 +244,7 @@ function profileDialog(){
   $('content').insertAdjacentHTML('afterbegin',row('emailAccount','mail',member?'KeyPoint account':'Sign in or create account',member?member.email:'Use email for encrypted backups')+'<hr>');
   $('emailAccount').onclick=accountView;
   if(!pass){
-    $('create').onclick=()=>{show('Save this workspace','<label for="name">Profile name</label><input id="name" maxlength="40" placeholder="Your name">'+passwordField()+'<label for="again">Repeat passphrase</label><input type="password" id="again" autocomplete="off"><p>This encrypts your chats, API keys and skills on this device. Choose a unique passphrase. It cannot be recovered.</p><div class="actions"><button class="primary" id="save">Create profile</button></div>');
+    $('create').onclick=()=>{show('Save this workspace',passphraseWarning()+'<label for="name">Profile name</label><input id="name" maxlength="40" placeholder="Your name">'+passwordField()+'<label for="again">Repeat passphrase</label><input type="password" id="again" autocomplete="off"><p>This encrypts your chats, API keys and skills on this device. Choose a unique passphrase. It cannot be recovered.</p><div class="actions"><button class="primary" id="save">Create profile</button></div>');
       $('save').onclick=run(async()=>{
         const password=$('password').value,name=$('name').value.trim();
         if(!name||password.length<12||password!==$('again').value)bad('Enter a name and two matching passphrases of at least 12 characters.');

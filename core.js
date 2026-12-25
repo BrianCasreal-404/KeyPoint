@@ -1,4 +1,6 @@
 'use strict';
+const kimiCodeModels=['kimi-for-coding','k3','k3-256k','k3.1-pro','k3.1-pro-highspeed','kimi-for-coding-highspeed'];
+const isKimiCode=provider=>provider.startsWith('Kimi Code (');
 const services = {
   OpenAI:['https://api.openai.com/v1','gpt-5.4-mini','gpt-5.4','gpt-6.3-astra'],
   Anthropic:['https://api.anthropic.com/v1','claude-haiku-4-5','claude-sonnet-4-6'],
@@ -7,6 +9,10 @@ const services = {
   OpenRouter:['https://openrouter.ai/api/v1','openai/gpt-5.4-mini','anthropic/claude-sonnet-4.6'],
   Groq:['https://api.groq.com/openai/v1','llama-3.3-70b-versatile'],
   Mistral:['https://api.mistral.ai/v1','mistral-small-latest'],
+  'Kimi Code (China)':['https://api.kimi.com/coding/v1',...kimiCodeModels],
+  'Kimi Code (International)':['https://api.kimi.ai/coding/v1',...kimiCodeModels],
+  'Kimi (International)':['https://api.moonshot.ai/v1','kimi-k3.1-pro'],
+  'Kimi (China)':['https://api.moonshot.cn/v1','kimi-k3.1-pro'],
   Custom:['','']
 };
 const utf = new TextEncoder(), decode=b=>new TextDecoder().decode(b);
@@ -19,6 +25,16 @@ function baseFor(p,url=''){
   const u=new URL(url.trim());
   if(u.protocol!=='https:'||u.search||u.hash||u.username||u.password||u.port||!/^([a-z0-9-]+\.)+[a-z]{2,}$/i.test(u.hostname))bad('Use a public HTTPS API base URL without credentials or parameters.');
   return u.href.replace(/\/chat\/completions\/?$/,'').replace(/\/+$/,'');
+}
+function connectionKey(provider,raw){
+  const value=raw.trim();
+  if(!provider.startsWith('Kimi (')&&!isKimiCode(provider))return value;
+  const key=value.replace(/^(?:Authorization:\s*)?Bearer\s+/i,'').trim()
+    .replace(/^(['"])(.+)\1$/,'$2').trim();
+  if(/^(proj[-_]|key[-_]|https?:)/i.test(key))bad('Paste the secret key shown at creation. This appears to be an ID or link.');
+  if(key.includes('...'))bad('Copy the full key shown at creation. This one is shortened.');
+  if(/[•…*]/.test(key))bad('Paste the complete API key from your console. The masked preview cannot be used.');
+  return key;
 }
 function auth(p,k){
   if(!/^[!-~]{6,4096}$/.test(k))bad('Paste a valid key without spaces or a Bearer prefix.');

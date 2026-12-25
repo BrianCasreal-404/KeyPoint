@@ -111,9 +111,10 @@ function render(){
 }
 function modelDialog(){
   if(busy)return;
-  show('Model connection','<label for="provider">Provider</label><select id="provider">'+Object.keys(services).map(p=>'<option>'+p+'</option>').join('')+'</select><div id="custom"><label for="url">Trusted HTTPS API base</label><input id="url" placeholder="https://api.example.com/v1"><small>Use a key issued for this server only.</small></div><label for="secret">API key</label><input id="secret" type="password" autocomplete="off" placeholder="Paste your API key"><small id="host" class="note"></small><div id="keychain" class="inline"></div><label for="mid">Model ID</label><div class="pair"><input id="mid" list="options" placeholder="Auto-detect or enter ID"><datalist id="options"></datalist><button id="detect" class="outline">Detect</button></div><select id="available" aria-label="Available models" hidden></select><small class="note" id="hint">Detect asks this provider for available model IDs. No chat is sent.</small><p>Each message sends this chat to your provider and may cost API credits.</p><div class="actions"><button class="danger" id="forget">Forget key</button><button id="apply" class="primary">Connect</button></div>');
+  show('Model connection','<label for="provider">Provider</label><select id="provider">'+Object.keys(services).map(p=>'<option value="'+p+'">'+(p==='Kimi (China)'?'Kimi API (China) · platform.kimi.com':p==='Kimi (International)'?'Kimi API (International) · platform.kimi.ai':p)+'</option>').join('')+'</select><div id="custom"><label for="url">Trusted HTTPS API base</label><input id="url" placeholder="https://api.example.com/v1"><small>Use a key issued for this server only.</small></div><label for="secret">API key</label><input id="secret" type="password" autocomplete="off" placeholder="Paste your API key"><small id="host" class="note"></small><div id="keychain" class="inline"></div><label for="mid">Model ID</label><div class="pair"><input id="mid" list="options" placeholder="Auto-detect or enter ID"><datalist id="options"></datalist><button id="detect" class="outline">Detect</button></div><select id="available" aria-label="Available models" hidden></select><small class="note" id="hint">Detect asks this provider for available model IDs. No chat is sent.</small><p>Each message sends this chat to your provider and may cost API credits.</p><div class="actions"><button class="danger" id="forget">Forget key</button><button id="apply" class="primary">Connect</button></div>');
   const prov=$('provider'),url=$('url'),secret=$('secret'),mid=$('mid'),hint=$('hint');
   prov.value=state.p;
+  let verifiedKey='';
   const base=()=>baseFor(prov.value,url.value);
   const display=(list,suggest=false)=>{
     $('options').replaceChildren(...list.map(m=>new Option(m,m)));
@@ -122,22 +123,43 @@ function modelDialog(){
     if(suggest&&!list.includes(mid.value))mid.value=services[prov.value].slice(1).find(m=>list.includes(m))||list[0]||'';
   };
   function change(){
+    verifiedKey='';
     scan?.abort();secret.value='';$('error').textContent='';
     const p=prov.value,custom=p==='Custom';$('custom').hidden=!custom;
     url.value=custom&&state.p===p?state.base:'';
     let b=custom?url.value:services[p][0];
     secret.placeholder=state.keys[b]?'Key loaded · paste to replace':'Paste your API key';
     $('host').textContent=b?'Destination · '+b:'Only use servers you trust.';
-    mid.value=state.p===p?state.model:'';
+    if(p==='Kimi (China)')$('host').textContent='API keys from platform.kimi.com → api.moonshot.cn';
+    if(p==='Kimi (International)')$('host').textContent='API keys from platform.kimi.ai → api.moonshot.ai';
+    if(isKimiCode(p))$('host').textContent='Kimi Code Console key · '+b;
+    mid.value=state.base===b?state.model:'';
+    if(isKimiCode(p)&&!mid.value)mid.value=kimiCodeModels[0];
     display(catalog.get(b)||services[p].slice(1).filter(Boolean));
     $('keychain').innerHTML=native&&!custom?'<button class="outline" id="loadKey">Use Keychain key</button><label><input type="checkbox" id="keep" checked> Auto-save in Keychain</label>':'';
-    if($('loadKey'))$('loadKey').onclick=run(async()=>{const k=await callMac({op:'read',provider:p});if(prov.value===p&&secret.isConnected){secret.value=k;await lookup()}});
-    hint.textContent=member?.sync?'Your key and model are saved automatically with encrypted sync.':native&&!custom?'Connect detects models automatically. Keys save on this Mac by default.':pass?'Your encrypted profile saves this key automatically.':'Guest keys clear when you leave. Sign in and enable sync to save automatically.';
+    if($('loadKey'))$('loadKey').onclick=run(async()=>{
+      const k=await callMac({op:'read',provider:p});
+      if(prov.value!==p||!secret.isConnected)return;
+      secret.value=k;
+      if(!isKimiCode(p))await lookup();
+    });
+    hint.textContent=p.startsWith('Kimi (')?'Connect checks your project key and loads the available models.':isKimiCode(p)?'Choose a model and click Connect. Your first message checks the key.':member?.sync?'Your key and model are saved automatically with encrypted sync.':native&&!custom?'Connect detects models automatically. Keys save on this Mac by default.':pass?'Your encrypted profile saves this key automatically.':'Guest keys clear when you leave. Sign in and enable sync to save automatically.';
   }
   prov.onchange=change;change();
   url.oninput=()=>{scan?.abort();secret.value='';secret.placeholder='Paste your API key';$('host').textContent='Verify this server before connecting.';mid.value='';display([])};
-  secret.oninput=()=>{scan?.abort();$('error').textContent='';mid.value='';display([])};
-  const value=()=>secret.value.trim()||state.keys[base()]||'';
+  secret.oninput=()=>{
+    verifiedKey='';
+    scan?.abort();
+    $('error').textContent='';
+    if(isKimiCode(prov.value)){
+      if(!mid.value.trim())mid.value=kimiCodeModels[0];
+      display(kimiCodeModels);
+    }else{
+      mid.value='';
+      display([]);
+    }
+  };
+  const value=()=>connectionKey(prov.value,secret.value.trim()||state.keys[base()]||'');
   async function lookup(){
     scan?.abort();const controller=new AbortController();scan=controller;
     const b=base(),k=value(),p=prov.value;
@@ -146,13 +168,29 @@ function modelDialog(){
     try{
       const models=await detect(p,b,k,controller.signal);
       if(controller.signal.aborted)return false;
+      verifiedKey=k;
       catalog.set(b,models);display(models,true);hint.textContent=models.length+' model IDs found. Availability varies by account.';return true;
-    }catch(e){if(controller.signal.aborted)return false;hint.textContent='You can also type a model ID manually.';throw e}
+    }catch(e){
+      if(controller.signal.aborted)return false;
+      if(isKimiCode(p)){
+        display(kimiCodeModels);
+        if(!mid.value.trim())mid.value=kimiCodeModels[0];
+        hint.textContent='Choose a supported model and click Connect. Your first message uses the Kimi Code service.';
+        if(/^HTTP (404|405)/.test(e.message))return true;
+      }else if(p.startsWith('Kimi (')&&e.message.startsWith('HTTP 401')){
+        const issuer=p==='Kimi (China)'?'platform.kimi.com':'platform.kimi.ai';
+        hint.textContent='Use an active secret from '+issuer+'. The full key appears only when created. Check expiry or create a replacement if you only have the masked value.';
+        mid.value='';
+        display([]);
+      }else hint.textContent='You can also type a model ID manually.';
+      throw e;
+    }
   }
   $('available').onchange=()=>{if($('available').value)mid.value=$('available').value};
   $('detect').onclick=run(lookup);
   $('apply').onclick=run(async()=>{
-    if(!mid.value.trim()&&!await lookup())return;
+    const verifyPlatform=prov.value.startsWith('Kimi (')&&verifiedKey!==value();
+    if((verifyPlatform||!mid.value.trim())&&!await lookup())return;
     const p=prov.value,b=base(),k=value(),m=mid.value.trim();
     auth(p,k);chatBody(p,m,[]);
     if(m.includes(k)||b.includes(k))bad('Keep the key in the API key field only.');
@@ -162,7 +200,7 @@ function modelDialog(){
     state.keys[b]=k;state.p=p;state.base=b;state.model=m;
     if(changed&&agentEnabled&&!current){agentEnabled=false;toast('Reconfirm selected files for the new provider.')}else if(changed)agentReset();
     if(current&&changed){current=null;active=null;context='';$('draft').value=''}
-    if(current)current.model=m;
+    if(current){current.model=m;current.p=p}
     closeModal();render();persist();$('draft').focus();
   });
   $('forget').onclick=run(async()=>{
